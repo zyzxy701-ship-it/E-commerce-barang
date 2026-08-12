@@ -1,0 +1,14 @@
+# TODO
+- [x] Tambahkan field `address` pada Prisma schema `Order`.
+- [x] Update route `POST /api/orders` agar wajib menerima `address` dan menyimpannya ke tabel `Order`.
+- [ ] Update frontend `Cart.jsx`:
+  - [x] tampilkan textarea input alamat saat checkout
+  - [x] validasi alamat wajib diisi
+  - [x] simpan alamat ke `localStorage` (key: `shopee_address`)
+  - [x] auto-fill textarea dari `localStorage` saat user masuk ke halaman Cart
+  - [x] kirim `address` ke backend saat melakukan checkout
+- [x] Buat/migrasikan perubahan database (Prisma migrate) agar kolom `address` masuk.
+- [ ] Jalankan backend & frontend, uji skenario:
+  - [ ] checkout tanpa alamat -> gagal
+  - [ ] checkout dengan alamat -> sukses & alamat tersimpan
+  - [ ] checkout berikutnya -> alamat otomatis terisi

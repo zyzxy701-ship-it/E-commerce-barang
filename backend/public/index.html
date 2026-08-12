@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopee Clone - Perfect E-Commerce</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        shopee: '#ee4d2d',
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Roboto', sans-serif; background-color: #f5f5f5; }
+        .shopee-shadow { shadow: 0 1px 1px 0 rgba(0,0,0,.05); }
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="module">
+        import React, { useState, useEffect, useMemo } from 'https://esm.sh/react@18.2.0';
+        import ReactDOM from 'https://esm.sh/react-dom@18.2.0/client';
+        import axios from 'https://esm.sh/axios@1.6.2';
+        import * as Lucide from 'https://esm.sh/lucide-react@0.292.0';
+
+        const API_URL = 'http://localhost:5000/api';
+
+        const App = () => {
+            const [page, setPage] = useState('home');
+            const [user, setUser] = useState(JSON.parse(localStorage.getItem('user')) || null);
+            const [cart, setCart] = useState(JSON.parse(localStorage.getItem('cart')) || []);
+            const [products, setProducts] = useState([]);
+            const [loading, setLoading] = useState(false);
+
+            // Auth State
+            const login = (userData, token) => {
+                setUser(userData);
+                localStorage.setItem('user', JSON.stringify(userData));
+                localStorage.setItem('token', token);
+                setPage('home');
+            };
+
+            const logout = () => {
+                setUser(null);
+                localStorage.removeItem('user');
+                localStorage.removeItem('token');
+                setPage('home');
+            };
+
+            // Products
+            const fetchProducts = async () => {
+                setLoading(true);
+                try {
+                    const res = await axios.get(`${API_URL}/products`);
+                    setProducts(res.data);
+                } catch (err) {
+                    console.error(err);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            useEffect(() => {
+                fetchProducts();
+            }, []);
+
+            // Cart Logic
+            const addToCart = (product) => {
+                const newCart = [...cart];
+                const existing = newCart.find(item => item.id === product.id);
+                if (existing) {
+                    existing.quantity += 1;
+                } else {
+                    newCart.push({ ...product, quantity: 1 });
+                }
+                setCart(newCart);
+                localStorage.setItem('cart', JSON.stringify(newCart));
+            };
+
+            const removeFromCart = (id) => {
+                const newCart = cart.filter(item => item.id !== id);
+                setCart(newCart);
+                localStorage.setItem('cart', JSON.stringify(newCart));
+            };
+
+            const clearCart = () => {
+                setCart([]);
+                localStorage.removeItem('cart');
+            };
+
+            // Render Helper
+            const renderPage = () => {
+                switch(page) {
+                    case 'login': return React.createElement(LoginPage, { onLogin: login, setPage });
+                    case 'register': return React.createElement(RegisterPage, { setPage });
+                    case 'cart': return React.createElement(CartPage, { cart, removeFromCart, user, clearCart, setPage });
+                    case 'admin': return React.createElement(AdminPage, { user, products, fetchProducts });
+                    case 'orders': return React.createElement(UserOrdersPage, { user });
+                    default: return React.createElement(HomePage, { products, addToCart, loading });
+                }
+            };
+
+            return React.createElement('div', { className: 'min-h-screen' },
+                React.createElement(Navbar, { user, cartCount: cart.length, setPage, logout }),
+                React.createElement('main', { className: 'container mx-auto px-4 py-6' },
+                    renderPage()
+                )
+            );
+        };
+
+        // --- COMPONENTS ---
+
+        const Navbar = ({ user, cartCount, setPage, logout }) => {
+            return React.createElement('nav', { className: 'bg-shopee text-white sticky top-0 z-50' },
+                React.createElement('div', { className: 'container mx-auto px-4 py-3 flex justify-between items-center' },
+                    React.createElement('div', { 
+                        className: 'text-2xl font-bold cursor-pointer flex items-center',
+                        onClick: () => setPage('home')
+                    }, 
+                        React.createElement('span', { className: 'bg-white text-shopee px-2 py-0.5 rounded mr-1' }, 'S'),
+                        'Shopee Clone'
+                    ),
+                    React.createElement('div', { className: 'flex items-center space-x-6' },
+                        user && React.createElement('button', { onClick: () => setPage('orders'), className: 'text-sm hover:opacity-80' }, 'Pesanan Saya'),
+                        React.createElement('div', { className: 'relative cursor-pointer', onClick: () => setPage('cart') },
+                            React.createElement(Lucide.ShoppingCart, { size: 24 }),
+                            cartCount > 0 && React.createElement('span', { className: 'absolute -top-2 -right-2 bg-white text-shopee text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-shopee' }, cartCount)
+                        ),
+                        user ? React.createElement('div', { className: 'flex items-center space-x-4' },
+                            user.role === 'ADMIN' && React.createElement('button', { onClick: () => setPage('admin'), className: 'text-sm hover:opacity-80' }, 'Dashboard'),
+                            React.createElement('span', { className: 'text-sm font-medium border-l pl-4 border-white/30' }, user.name),
+                            React.createElement('button', { onClick: logout, className: 'hover:opacity-80' }, React.createElement(Lucide.LogOut, { size: 18 }))
+                        ) : React.createElement('div', { className: 'space-x-4 text-sm' },
+                            React.createElement('button', { onClick: () => setPage('login'), className: 'hover:underline' }, 'Login'),
+                            React.createElement('button', { onClick: () => setPage('register'), className: 'bg-white text-shopee px-4 py-1.5 rounded font-bold hover:bg-gray-100 transition' }, 'Daftar')
+                        )
+                    )
+                )
+            );
+        };
+
+        const UserOrdersPage = ({ user }) => {
+            const [orders, setOrders] = useState([]);
+            const [loading, setLoading] = useState(true);
+
+            const fetchMyOrders = async () => {
+                const token = localStorage.getItem('token');
+                if (!token) return setLoading(false);
+                try {
+                    const res = await axios.get(`${API_URL}/orders/my-orders`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    // Urutkan dari yang terbaru
+                    const sortedOrders = res.data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                    setOrders(sortedOrders);
+                } catch (err) { 
+                    console.error('Fetch Orders Error:', err);
+                    if (err.response?.status === 401) logout();
+                }
+                finally { setLoading(false); }
+            };
+
+            useEffect(() => {
+                fetchMyOrders();
+            }, []);
+
+            if (loading) return React.createElement('div', { className: 'text-center py-20' }, 'Loading orders...');
+
+            return React.createElement('div', { className: 'max-w-2xl mx-auto' },
+                React.createElement('div', { className: 'flex justify-between items-center mb-6' },
+                    React.createElement('h1', { className: 'text-xl font-bold text-gray-700 uppercase tracking-tight' }, 'Pesanan Saya'),
+                    React.createElement('button', { 
+                        onClick: fetchMyOrders,
+                        className: 'text-shopee border border-shopee px-3 py-1 rounded text-xs font-bold hover:bg-shopee hover:text-white transition'
+                    }, 'Refresh Status')
+                ),
+                orders.length === 0 ? React.createElement('div', { className: 'bg-white p-10 text-center rounded shadow-sm text-gray-400' }, 'Belum ada riwayat pesanan.') :
+                orders.map(o => React.createElement('div', { key: o.id, className: 'bg-white mb-4 rounded shadow-sm overflow-hidden border-l-4 ' + (o.status === 'COMPLETED' ? 'border-green-500' : 'border-yellow-500') },
+                    o.status === 'COMPLETED' && React.createElement('div', { className: 'bg-green-50 p-3 flex items-center text-green-700 text-sm border-b border-green-100' },
+                        React.createElement(Lucide.Bell, { size: 16, className: 'mr-2' }),
+                        React.createElement('span', { className: 'font-medium' }, 'Pesanan Anda telah dikonfirmasi oleh Admin! Terima kasih sudah berbelanja.')
+                    ),
+                    React.createElement('div', { className: 'p-4' },
+                        React.createElement('div', { className: 'flex justify-between items-center mb-3' },
+                            React.createElement('span', { className: 'text-xs text-gray-400' }, new Date(o.createdAt).toLocaleDateString()),
+                            React.createElement('span', { className: `text-[10px] px-2 py-0.5 rounded font-bold ${o.status === 'PENDING' ? 'bg-yellow-100 text-yellow-600' : 'bg-green-100 text-green-600'}` }, o.status)
+                        ),
+                        React.createElement('div', { className: 'space-y-2' },
+                            o.items.map(i => React.createElement('div', { key: i.id, className: 'flex items-center text-sm' },
+                                React.createElement('img', { src: i.product.imageUrl, className: 'w-10 h-10 object-cover rounded mr-3' }),
+                                React.createElement('div', { className: 'flex-1' },
+                                    React.createElement('p', { className: 'font-medium' }, i.product.name),
+                                    React.createElement('p', { className: 'text-xs text-gray-400' }, `x${i.quantity}`)
+                                ),
+                                React.createElement('span', { className: 'font-medium' }, `Rp ${(i.price * i.quantity).toLocaleString()}`)
+                            ))
+                        ),
+                        React.createElement('div', { className: 'mt-4 pt-3 border-t flex justify-between items-center' },
+                            React.createElement('span', { className: 'text-sm text-gray-500' }, 'Total Pesanan'),
+                            React.createElement('span', { className: 'text-shopee font-bold text-lg' }, `Rp ${o.totalAmount.toLocaleString()}`)
+                        )
+                    )
+                ))
+            );
+        };
+
+        const HomePage = ({ products, addToCart, loading }) => {
+            if (loading) return React.createElement('div', { className: 'text-center py-20' }, 'Loading products...');
+            
+            return React.createElement('div', null,
+                React.createElement('h1', { className: 'text-xl font-bold mb-6 text-gray-700 uppercase tracking-tight border-b-2 border-shopee inline-block pb-1' }, 'Rekomendasi Untukmu'),
+                React.createElement('div', { className: 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3' },
+                    products.length === 0 ? React.createElement('p', { className: 'col-span-full text-center text-gray-400 py-10' }, 'Belum ada produk.') :
+                    products.map(p => React.createElement(ProductCard, { key: p.id, product: p, addToCart }))
+                )
+            );
+        };
+
+        const ProductCard = ({ product, addToCart }) => {
+            return React.createElement('div', { className: 'bg-white rounded-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition duration-200 cursor-pointer overflow-hidden border border-transparent hover:border-shopee' },
+                React.createElement('div', { className: 'h-40 bg-gray-100' },
+                    React.createElement('img', { src: product.imageUrl, className: 'w-full h-full object-cover' })
+                ),
+                React.createElement('div', { className: 'p-2' },
+                    React.createElement('h3', { className: 'text-xs text-gray-800 line-clamp-2 mb-2 h-8' }, product.name),
+                    React.createElement('div', { className: 'flex justify-between items-center' },
+                        React.createElement('span', { className: 'text-shopee font-medium' }, `Rp ${product.price.toLocaleString()}`),
+                        React.createElement('button', { 
+                            onClick: (e) => { e.stopPropagation(); addToCart(product); },
+                            className: 'bg-shopee text-white p-1 rounded-full'
+                        }, React.createElement(Lucide.Plus, { size: 14 }))
+                    ),
+                    React.createElement('div', { className: 'mt-2 text-[10px] text-gray-400' }, `Stok: ${product.stock}`)
+                )
+            );
+        };
+
+        const LoginPage = ({ onLogin, setPage }) => {
+            const [formData, setFormData] = useState({ email: '', password: '' });
+            const [error, setError] = useState('');
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    const res = await axios.post(`${API_URL}/auth/login`, formData);
+                    onLogin(res.data.user, res.data.token);
+                } catch (err) {
+                    setError(err.response?.data?.error || 'Login failed');
+                }
+            };
+
+            return React.createElement('div', { className: 'max-w-md mx-auto mt-10 bg-white p-8 rounded shadow-md border-t-4 border-shopee' },
+                React.createElement('h2', { className: 'text-2xl font-bold mb-6 text-center text-gray-800' }, 'Masuk'),
+                error && React.createElement('div', { className: 'bg-red-50 text-red-500 p-3 rounded mb-4 text-xs border border-red-100' }, error),
+                React.createElement('form', { onSubmit: handleSubmit, className: 'space-y-4' },
+                    React.createElement('input', { 
+                        type: 'email', placeholder: 'Email', required: true,
+                        className: 'w-full border p-2.5 rounded outline-none focus:border-shopee',
+                        value: formData.email, onChange: (e) => setFormData({...formData, email: e.target.value})
+                    }),
+                    React.createElement('input', { 
+                        type: 'password', placeholder: 'Password', required: true,
+                        className: 'w-full border p-2.5 rounded outline-none focus:border-shopee',
+                        value: formData.password, onChange: (e) => setFormData({...formData, password: e.target.value})
+                    }),
+                    React.createElement('button', { type: 'submit', className: 'w-full bg-shopee text-white py-3 rounded font-bold uppercase tracking-wider hover:opacity-90' }, 'Log In')
+                ),
+                React.createElement('div', { className: 'mt-6 text-center text-sm text-gray-500' },
+                    'Baru di Shopee? ', 
+                    React.createElement('span', { className: 'text-shopee cursor-pointer hover:underline', onClick: () => setPage('register') }, 'Daftar')
+                ),
+                React.createElement('div', { className: 'mt-8 pt-4 border-t text-[10px] text-gray-400 text-center italic' }, 'Demo Admin: admin@shopee.com | pass: admin123')
+            );
+        };
+
+        const RegisterPage = ({ setPage }) => {
+            const [formData, setFormData] = useState({ name: '', email: '', password: '', role: 'USER' });
+            const [error, setError] = useState('');
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    await axios.post(`${API_URL}/auth/register`, formData);
+                    setPage('login');
+                } catch (err) {
+                    setError(err.response?.data?.error || 'Registration failed');
+                }
+            };
+
+            return React.createElement('div', { className: 'max-w-md mx-auto mt-10 bg-white p-8 rounded shadow-md border-t-4 border-shopee' },
+                React.createElement('h2', { className: 'text-2xl font-bold mb-6 text-center text-gray-800' }, 'Daftar'),
+                error && React.createElement('div', { className: 'bg-red-50 text-red-500 p-3 rounded mb-4 text-xs border border-red-100' }, error),
+                React.createElement('form', { onSubmit: handleSubmit, className: 'space-y-4' },
+                    React.createElement('input', { 
+                        type: 'text', placeholder: 'Nama Lengkap', required: true,
+                        className: 'w-full border p-2.5 rounded outline-none focus:border-shopee',
+                        value: formData.name, onChange: (e) => setFormData({...formData, name: e.target.value})
+                    }),
+                    React.createElement('input', { 
+                        type: 'email', placeholder: 'Email', required: true,
+                        className: 'w-full border p-2.5 rounded outline-none focus:border-shopee',
+                        value: formData.email, onChange: (e) => setFormData({...formData, email: e.target.value})
+                    }),
+                    React.createElement('input', { 
+                        type: 'password', placeholder: 'Password', required: true,
+                        className: 'w-full border p-2.5 rounded outline-none focus:border-shopee',
+                        value: formData.password, onChange: (e) => setFormData({...formData, password: e.target.value})
+                    }),
+                    React.createElement('select', { 
+                        className: 'w-full border p-2.5 rounded outline-none focus:border-shopee',
+                        value: formData.role, onChange: (e) => setFormData({...formData, role: e.target.value})
+                    },
+                        React.createElement('option', { value: 'USER' }, 'Pembeli (User)'),
+                        React.createElement('option', { value: 'ADMIN' }, 'Penjual (Admin)')
+                    ),
+                    React.createElement('button', { type: 'submit', className: 'w-full bg-shopee text-white py-3 rounded font-bold uppercase tracking-wider hover:opacity-90' }, 'Daftar')
+                ),
+                React.createElement('div', { className: 'mt-6 text-center text-sm text-gray-500' },
+                    'Punya akun? ', 
+                    React.createElement('span', { className: 'text-shopee cursor-pointer hover:underline', onClick: () => setPage('login') }, 'Masuk')
+                )
+            );
+        };
+
+        const CartPage = ({ cart, removeFromCart, user, clearCart, setPage }) => {
+            const total = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
+
+            const handleCheckout = async () => {
+                if (!user) return setPage('login');
+                try {
+                    const token = localStorage.getItem('token');
+                    await axios.post(`${API_URL}/orders`, {
+                        items: cart.map(i => ({ productId: i.id, quantity: i.quantity, price: i.price })),
+                        totalAmount: total
+                    }, { headers: { Authorization: `Bearer ${token}` } });
+                    alert('Pesanan Berhasil!');
+                    clearCart();
+                    setPage('home');
+                } catch (err) {
+                    alert('Checkout gagal');
+                }
+            };
+
+            if (cart.length === 0) return React.createElement('div', { className: 'text-center py-20 bg-white rounded shadow-sm' }, 
+                React.createElement(Lucide.ShoppingBag, { size: 64, className: 'mx-auto text-gray-200 mb-4' }),
+                'Keranjang Belanja Kosong'
+            );
+
+            return React.createElement('div', { className: 'grid grid-cols-1 lg:grid-cols-3 gap-6' },
+                React.createElement('div', { className: 'lg:col-span-2' },
+                    React.createElement('h2', { className: 'text-xl font-bold mb-4' }, 'Keranjang Belanja'),
+                    React.createElement('div', { className: 'space-y-3' },
+                        cart.map(item => React.createElement('div', { key: item.id, className: 'bg-white p-4 rounded shadow-sm flex items-center' },
+                            React.createElement('img', { src: item.imageUrl, className: 'w-16 h-16 object-cover rounded mr-4' }),
+                            React.createElement('div', { className: 'flex-1' },
+                                React.createElement('h3', { className: 'text-sm font-medium' }, item.name),
+                                React.createElement('p', { className: 'text-shopee text-sm font-bold' }, `Rp ${item.price.toLocaleString()}`),
+                                React.createElement('p', { className: 'text-xs text-gray-400' }, `Qty: ${item.quantity}`)
+                            ),
+                            React.createElement('button', { onClick: () => removeFromCart(item.id), className: 'text-gray-300 hover:text-shopee' }, React.createElement(Lucide.Trash2, { size: 18 }))
+                        ))
+                    )
+                ),
+                React.createElement('div', null,
+                    React.createElement('div', { className: 'bg-white p-6 rounded shadow-sm border-t-2 border-shopee' },
+                        React.createElement('h2', { className: 'text-lg font-bold mb-4' }, 'Ringkasan'),
+                        React.createElement('div', { className: 'flex justify-between mb-4 font-bold text-xl' },
+                            React.createElement('span', null, 'Total'),
+                            React.createElement('span', { className: 'text-shopee' }, `Rp ${total.toLocaleString()}`)
+                        ),
+                        React.createElement('button', { 
+                            onClick: handleCheckout,
+                            className: 'w-full bg-shopee text-white py-3 rounded font-bold' 
+                        }, 'CHECKOUT SEKARANG')
+                    )
+                )
+            );
+        };
+
+        const AdminPage = ({ user, products, fetchProducts }) => {
+            const [activeTab, setActiveTab] = useState('products');
+            const [orders, setOrders] = useState([]);
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [editing, setEditing] = useState(null);
+            const [formData, setFormData] = useState({ name: '', description: '', price: '', imageUrl: '', stock: '' });
+
+            const fetchOrders = async () => {
+                const token = localStorage.getItem('token');
+                try {
+                    const res = await axios.get(`${API_URL}/orders/admin/all`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    setOrders(res.data);
+                } catch (err) { console.error(err); }
+            };
+
+            useEffect(() => {
+                if (activeTab === 'orders') fetchOrders();
+            }, [activeTab]);
+
+            const confirmOrder = async (id) => {
+                const token = localStorage.getItem('token');
+                try {
+                    await axios.put(`${API_URL}/orders/admin/confirm/${id}`, {}, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    alert('Pesanan dikonfirmasi!');
+                    fetchOrders();
+                } catch (err) { alert('Gagal konfirmasi'); }
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                const token = localStorage.getItem('token');
+                const headers = { Authorization: `Bearer ${token}` };
+                try {
+                    if (editing) await axios.put(`${API_URL}/products/${editing.id}`, formData, { headers });
+                    else await axios.post(`${API_URL}/products`, formData, { headers });
+                    setIsModalOpen(false);
+                    fetchProducts();
+                } catch (err) { alert('Error saving product'); }
+            };
+
+            const deleteProduct = async (id) => {
+                if (!confirm('Hapus produk ini?')) return;
+                const token = localStorage.getItem('token');
+                await axios.delete(`${API_URL}/products/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+                fetchProducts();
+            };
+
+            if (!user || user.role !== 'ADMIN') return React.createElement('div', { className: 'text-red-500 font-bold text-center mt-10' }, 'AKSES DITOLAK!');
+
+            return React.createElement('div', { className: 'bg-white p-6 rounded shadow-sm' },
+                React.createElement('div', { className: 'flex space-x-4 mb-8 border-b' },
+                    React.createElement('button', { 
+                        onClick: () => setActiveTab('products'),
+                        className: `pb-2 px-4 font-medium ${activeTab === 'products' ? 'text-shopee border-b-2 border-shopee' : 'text-gray-400'}`
+                    }, 'Daftar Produk'),
+                    React.createElement('button', { 
+                        onClick: () => setActiveTab('orders'),
+                        className: `pb-2 px-4 font-medium ${activeTab === 'orders' ? 'text-shopee border-b-2 border-shopee' : 'text-gray-400'}`
+                    }, 'Pesanan Masuk')
+                ),
+                
+                activeTab === 'products' ? React.createElement('div', null,
+                    React.createElement('div', { className: 'flex justify-between items-center mb-6' },
+                        React.createElement('h1', { className: 'text-xl font-bold' }, 'Manajemen Produk'),
+                        React.createElement('button', { 
+                            onClick: () => { setEditing(null); setFormData({name:'',description:'',price:'',imageUrl:'',stock:''}); setIsModalOpen(true); },
+                            className: 'bg-shopee text-white px-4 py-2 rounded text-sm font-bold' 
+                        }, '+ Tambah Produk')
+                    ),
+                    React.createElement('div', { className: 'overflow-x-auto' },
+                        React.createElement('table', { className: 'w-full text-left' },
+                            React.createElement('thead', null, 
+                                React.createElement('tr', { className: 'bg-gray-50 text-xs text-gray-400 uppercase' },
+                                    React.createElement('th', { className: 'p-3' }, 'Produk'),
+                                    React.createElement('th', { className: 'p-3' }, 'Harga'),
+                                    React.createElement('th', { className: 'p-3 text-center' }, 'Aksi')
+                                )
+                            ),
+                            React.createElement('tbody', { className: 'text-sm' },
+                                products.map(p => React.createElement('tr', { key: p.id, className: 'border-b hover:bg-gray-50' },
+                                    React.createElement('td', { className: 'p-3 flex items-center' },
+                                        React.createElement('img', { src: p.imageUrl, className: 'w-10 h-10 object-cover rounded mr-3' }),
+                                        p.name
+                                    ),
+                                    React.createElement('td', { className: 'p-3 text-shopee font-bold' }, `Rp ${p.price.toLocaleString()}`),
+                                    React.createElement('td', { className: 'p-3 text-center space-x-2' },
+                                        React.createElement('button', { onClick: () => { setEditing(p); setFormData(p); setIsModalOpen(true); }, className: 'text-blue-500' }, React.createElement(Lucide.Edit, { size: 16 })),
+                                        React.createElement('button', { onClick: () => deleteProduct(p.id), className: 'text-shopee' }, React.createElement(Lucide.Trash2, { size: 16 }))
+                                    )
+                                ))
+                            )
+                        )
+                    )
+                ) : 
+                // ORDERS TAB
+                React.createElement('div', null,
+                    React.createElement('h1', { className: 'text-xl font-bold mb-6' }, 'Pesanan Masuk'),
+                    React.createElement('div', { className: 'space-y-4' },
+                        orders.length === 0 ? React.createElement('p', { className: 'text-center text-gray-400 py-10' }, 'Belum ada pesanan.') :
+                        orders.map(o => React.createElement('div', { key: o.id, className: 'border rounded p-4 relative' },
+                            React.createElement('div', { className: 'flex justify-between mb-2' },
+                                React.createElement('span', { className: 'font-bold text-sm' }, `ID Pesanan: #${o.id}`),
+                                React.createElement('span', { className: `text-[10px] px-2 py-0.5 rounded font-bold ${o.status === 'PENDING' ? 'bg-yellow-100 text-yellow-600' : 'bg-green-100 text-green-600'}` }, o.status)
+                            ),
+                            React.createElement('div', { className: 'text-xs text-gray-500 mb-2' }, `Pembeli: ${o.user.name} (${o.user.email})`),
+                            React.createElement('div', { className: 'space-y-1 mb-3' },
+                                o.items.map(i => React.createElement('div', { key: i.id, className: 'text-xs flex justify-between' },
+                                    React.createElement('span', null, `${i.product.name} x${i.quantity}`),
+                                    React.createElement('span', null, `Rp ${(i.price * i.quantity).toLocaleString()}`)
+                                ))
+                            ),
+                            React.createElement('div', { className: 'border-t pt-2 flex justify-between items-center' },
+                                React.createElement('span', { className: 'font-bold text-shopee' }, `Total: Rp ${o.totalAmount.toLocaleString()}`),
+                                o.status === 'PENDING' && React.createElement('button', { 
+                                    onClick: () => confirmOrder(o.id),
+                                    className: 'bg-green-500 text-white px-4 py-1.5 rounded text-xs font-bold hover:bg-green-600' 
+                                }, 'Konfirmasi Pembayaran')
+                            )
+                        ))
+                    )
+                )
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(React.createElement(App));
+    </script>
+</body>
+</html>
